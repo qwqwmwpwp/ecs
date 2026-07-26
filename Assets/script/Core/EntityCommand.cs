@@ -1,24 +1,38 @@
+// 文件概述：定义实体结构变化命令及其回放实现。
 namespace qwq
 {
-    // 实体命令类型枚举
+    /// <summary>
+    /// 实体结构变化命令类型。
+    /// </summary>
     public enum EntityCommandType
     {
+        /// <summary>创建实体。</summary>
         CreateEntity,
+        /// <summary>销毁实体。</summary>
         DestroyEntity,
+        /// <summary>添加组件。</summary>
         AddComponent,
+        /// <summary>移除组件。</summary>
         RemoveComponent
     }
 
-    // 命令基类，用于延迟执行实体结构变化
+    /// <summary>
+    /// 实体命令基类，封装延迟执行的结构变化操作。
+    /// </summary>
     public abstract class EntityCommand
     {
+        /// <summary>命令类型。</summary>
         public EntityCommandType Type;
+        /// <summary>在指定 World 中执行命令。</summary>
         public abstract void Playback(World world);
     }
 
-    // 创建实体命令，执行后 Result 保存新实体
+    /// <summary>
+    /// 创建实体命令，回放后 Result 保存新实体。
+    /// </summary>
     public sealed class CreateEntityCommand : EntityCommand
     {
+        /// <summary>命令回放后创建出的实体。</summary>
         public Entity Result;
         public override void Playback(World world)
         {
@@ -26,9 +40,12 @@ namespace qwq
         }
     }
 
-    // 销毁实体命令
+    /// <summary>
+    /// 销毁实体命令。
+    /// </summary>
     public sealed class DestroyEntityCommand : EntityCommand
     {
+        /// <summary>待销毁实体。</summary>
         public Entity Entity;
         public override void Playback(World world)
         {
@@ -36,10 +53,14 @@ namespace qwq
         }
     }
 
-    // 添加组件命令
+    /// <summary>
+    /// 添加组件命令。
+    /// </summary>
     public sealed class AddComponentCommand<T> : EntityCommand where T : struct
     {
+        /// <summary>目标实体。</summary>
         public Entity Entity;
+        /// <summary>待添加组件数据。</summary>
         public T Component;
         public override void Playback(World world)
         {
@@ -47,9 +68,12 @@ namespace qwq
         }
     }
 
-    // 移除组件命令
+    /// <summary>
+    /// 移除组件命令。
+    /// </summary>
     public sealed class RemoveComponentCommand<T> : EntityCommand where T : struct
     {
+        /// <summary>目标实体。</summary>
         public Entity Entity;
         public override void Playback(World world)
         {
