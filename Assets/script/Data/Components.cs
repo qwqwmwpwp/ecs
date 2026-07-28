@@ -6,61 +6,6 @@ using UnityEngine;
 namespace qwq
 {
     /// <summary>
-    /// 基础变换组件，保存实体的位置、旋转和缩放。
-    /// </summary>
-    public struct TransformComponent
-    {
-        /// <summary>世界或业务空间位置。</summary>
-        public Vector3 Position;
-        /// <summary>旋转姿态。</summary>
-        public Quaternion Rotation;
-        /// <summary>缩放值。</summary>
-        public Vector3 Scale;
-    }
-
-    /// <summary>
-    /// 通用速度组件，保存线速度和角速度。
-    /// </summary>
-    public struct VelocityComponent
-    {
-        /// <summary>线速度。</summary>
-        public Vector3 Linear;
-        /// <summary>角速度。</summary>
-        public Vector3 Angular;
-    }
-
-    /// <summary>
-    /// 生命值组件，描述当前生命、最大生命和死亡状态。
-    /// </summary>
-    public struct HealthComponent
-    {
-        /// <summary>当前生命值。</summary>
-        public float Current;
-        /// <summary>最大生命值。</summary>
-        public float Max;
-        /// <summary>是否已死亡。</summary>
-        public bool IsDead;
-    }
-
-    /// <summary>
-    /// 名称组件，用于保存实体显示名或标识文本。
-    /// </summary>
-    public struct NameComponent
-    {
-        /// <summary>名称内容。</summary>
-        public string Value;
-    }
-
-    /// <summary>
-    /// 整型标签组件，用于轻量分类或状态标识。
-    /// </summary>
-    public struct TagComponent
-    {
-        /// <summary>标签值。</summary>
-        public int Value;
-    }
-
-    /// <summary>
     /// 渲染组件，保存 Mesh、Material 注册 ID 和可见性。
     /// </summary>
     public struct RenderComponent
@@ -116,21 +61,9 @@ namespace qwq
     }
 
     /// <summary>
-    /// 计时器组件，保存持续时间、已过时间和运行状态。
-    /// </summary>
-    public struct TimerComponent
-    {
-        /// <summary>目标持续时间。</summary>
-        public float Duration;
-        /// <summary>已累计时间。</summary>
-        public float Elapsed;
-        /// <summary>是否正在计时。</summary>
-        public bool IsRunning;
-    }
-
-    /// <summary>
     /// 本地变换组件，保存相对于父实体的位置、旋转和缩放。
     /// </summary>
+    [Serializable]
     public struct LocalTransform
     {
         /// <summary>本地位置。</summary>

@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 // 文件概述：提供 Unity 场景中的 ECS 全局运行入口。
 namespace qwq
@@ -10,6 +10,8 @@ namespace qwq
     {
         // 当前运行的 ECS 世界实例。
         private World _world;
+        // 在场景物体 Awake 前预先创建的 ECS 世界实例。
+        private static World _preloadedWorld;
         // Unity Physics 适配系统，负责物理模拟。
         private PhysicsSystem _physicsSystem;
         // 变换系统组，串行处理父子层级、矩阵计算和渲染提交。
@@ -21,10 +23,13 @@ namespace qwq
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Initialize()
         {
+            _preloadedWorld = new World();
+
             var runnerObject = new GameObject("ECSRunner");
             runnerObject.hideFlags = HideFlags.HideInHierarchy | HideFlags.HideInInspector;
             Object.DontDestroyOnLoad(runnerObject);
             runnerObject.AddComponent<ECSRunner>();
+
         }
 
         /// <summary>
@@ -32,8 +37,10 @@ namespace qwq
         /// </summary>
         private void Awake()
         {
-            _world = new World();
-            Debug.Log("qwq");
+            Instance = this;
+            _world = _preloadedWorld ?? new World();
+            _preloadedWorld = null;
+            RegisterSystems();
         }
 
         /// <summary>
@@ -41,7 +48,6 @@ namespace qwq
         /// </summary>
         private void Start()
         {
-            RegisterSystems();
         }
 
         /// <summary>
@@ -65,8 +71,8 @@ namespace qwq
         /// </summary>
         private void RegisterSystems()
         {
-            _physicsSystem = new PhysicsSystem();
             _transformSystemGroup = new TransformSystemGroup();
+            _physicsSystem = new PhysicsSystem();
 
             _world.AddSystem(_physicsSystem);
             _world.AddSystem(_transformSystemGroup);

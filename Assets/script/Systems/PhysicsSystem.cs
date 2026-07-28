@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Unity.Entities;
 using Unity.Mathematics;
 using Unity.Physics;
@@ -18,12 +17,14 @@ namespace qwq
         private Simulation _simulation;
         // Blob 资源存储，负责管理物理相关 Blob 生命周期。
         private BlobAssetStore _blobAssetStore;
-        // 本帧动态刚体实体列表。
-        private readonly List<Entity> _dynamicEntities = new List<Entity>();
-        // 本帧静态或运动学刚体实体列表。
-        private readonly List<Entity> _staticEntities = new List<Entity>();
-        // PhysicsWorld 内部实体索引到自定义 ECS 实体的映射。
-        private readonly Dictionary<int, Entity> _physicsEntityIndexToEntity = new Dictionary<int, Entity>();
+        // 本帧动态刚体实体缓存。
+        private Entity[] _dynamicEntities = new Entity[128];
+        // 本帧动态刚体数量。
+        private int _dynamicEntityCount;
+        // 本帧静态或运动学刚体实体缓存。
+        private Entity[] _staticEntities = new Entity[128];
+        // 本帧静态或运动学刚体数量。
+        private int _staticEntityCount;
 
         /// <summary>
         /// Unity Physics 访问 UnityEngine.Time，固定在主线程执行。
@@ -58,9 +59,8 @@ namespace qwq
             var world = state.World;
             var physicsEntities = world.GetAll<PhysicsComponent>();
 
-            _dynamicEntities.Clear();
-            _staticEntities.Clear();
-            _physicsEntityIndexToEntity.Clear();
+            _dynamicEntityCount = 0;
+            _staticEntityCount = 0;
 
             foreach (var (entity, _) in physicsEntities)
             {
@@ -78,15 +78,15 @@ namespace qwq
 
                 var mass = world.GetComponent<PhysicsMassComponent>(entity);
                 if (mass.IsKinematic)
-                    _staticEntities.Add(entity);
+                    AddStaticEntity(entity);
                 else
-                    _dynamicEntities.Add(entity);
+                    AddDynamicEntity(entity);
             }
 
-            if (_dynamicEntities.Count == 0 && _staticEntities.Count == 0)
+            if (_dynamicEntityCount == 0 && _staticEntityCount == 0)
                 return;
 
-            _physicsWorld.Reset(_staticEntities.Count, _dynamicEntities.Count, 0);
+            _physicsWorld.Reset(_staticEntityCount, _dynamicEntityCount, 0);
 
             FillDynamicBodies(world);
             FillStaticBodies(world);
@@ -98,10 +98,10 @@ namespace qwq
             if (deltaTime <= 0f)
                 return;
 
-            if (_dynamicEntities.Count == 0)
+            if (_dynamicEntityCount == 0)
                 return;
 
-            if (_staticEntities.Count > 0)
+            if (_staticEntityCount > 0)
                 _physicsWorld.CollisionWorld.UpdateStaticTree(ref _physicsWorld);
 
             _physicsWorld.CollisionWorld.UpdateDynamicTree(ref _physicsWorld, deltaTime, gravity);
@@ -122,6 +122,28 @@ namespace qwq
         }
 
         /// <summary>
+        /// 记录动态刚体实体，必要时扩容缓存数组。
+        /// </summary>
+        private void AddDynamicEntity(Entity entity)
+        {
+            if (_dynamicEntityCount == _dynamicEntities.Length)
+                System.Array.Resize(ref _dynamicEntities, _dynamicEntities.Length * 2);
+
+            _dynamicEntities[_dynamicEntityCount++] = entity;
+        }
+
+        /// <summary>
+        /// 记录静态或运动学刚体实体，必要时扩容缓存数组。
+        /// </summary>
+        private void AddStaticEntity(Entity entity)
+        {
+            if (_staticEntityCount == _staticEntities.Length)
+                System.Array.Resize(ref _staticEntities, _staticEntities.Length * 2);
+
+            _staticEntities[_staticEntityCount++] = entity;
+        }
+
+        /// <summary>
         /// 将动态实体组件写入 PhysicsWorld 的刚体、运动数据和速度数组。
         /// </summary>
         private void FillDynamicBodies(World world)
@@ -130,7 +152,7 @@ namespace qwq
             var motionDatas = _physicsWorld.MotionDatas;
             var motionVelocities = _physicsWorld.MotionVelocities;
 
-            for (int i = 0; i < _dynamicEntities.Count; i++)
+            for (int i = 0; i < _dynamicEntityCount; i++)
             {
                 var entity = _dynamicEntities[i];
                 var localTransform = world.GetComponent<LocalTransform>(entity);
@@ -141,7 +163,6 @@ namespace qwq
                 var rb = CreateRigidBody(entity, localTransform, collider.Value);
 
                 dynamics[i] = rb;
-                _physicsEntityIndexToEntity[rb.Entity.Index] = entity;
 
                 // Unity Physics 使用倒质量和倒惯量参与求解，质量下限用于避免除零。
                 float safeMass = math.max(mass.Mass, 0.0001f);
@@ -179,7 +200,7 @@ namespace qwq
         {
             var statics = _physicsWorld.StaticBodies;
 
-            for (int i = 0; i < _staticEntities.Count; i++)
+            for (int i = 0; i < _staticEntityCount; i++)
             {
                 var entity = _staticEntities[i];
                 var localTransform = world.GetComponent<LocalTransform>(entity);
@@ -187,7 +208,6 @@ namespace qwq
                 var rb = CreateRigidBody(entity, localTransform, collider.Value);
 
                 statics[i] = rb;
-                _physicsEntityIndexToEntity[rb.Entity.Index] = entity;
             }
         }
 
@@ -210,7 +230,7 @@ namespace qwq
         /// </summary>
         private void WriteBackDynamicBodies(World world)
         {
-            for (int i = 0; i < _dynamicEntities.Count; i++)
+            for (int i = 0; i < _dynamicEntityCount; i++)
             {
                 var entity = _dynamicEntities[i];
                 var motionData = _physicsWorld.MotionDatas[i];

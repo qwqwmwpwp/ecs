@@ -8,64 +8,57 @@ namespace qwq
     /// </summary>
     public class TransformTest : MonoBehaviour
     {
-        /// <summary>是否禁用原始 MeshRenderer，仅使用 ECS 渲染路径。</summary>
         [Header("渲染配置")]
         public bool disableOriginalRenderer = true;
 
-        /// <summary>写入 ECS 的测试位置。</summary>
-        public Vector3 _position;
-        /// <summary>写入 ECS 的测试旋转。</summary>
-        public Quaternion _rotation = Quaternion.identity;
-        /// <summary>写入 ECS 的测试缩放。</summary>
-        public Vector3 _scale = Vector3.one;
+        [SerializeField]
+        public LocalTransform localTransform;
 
-        // 当前测试对象对应的 ECS 实体。
-        private Entity _entity;
-        // ECS 世界引用。
+        private Entity _entity = Entity.Null;
         private World _world;
-        // 变换系统组引用，用于注册 Mesh 和 Material。
         private TransformSystemGroup _group;
-        // 缓存的本地变换数据，每帧写回 ECS。
-        private LocalTransform localTransform;
 
-        /// <summary>
-        /// 创建测试实体，初始化变换与渲染组件，并可禁用原始 MeshRenderer。
-        /// </summary>
-        private void Start()
+        public Entity Entity => _entity;
+        public World World => _world;
+        public bool HasEntity => _world != null && _entity != Entity.Null;
+
+        private void Awake()
         {
-            _world = ECSRunner.Instance?.GetWorld();
-            _group = ECSRunner.Instance?.GetTransformSystemGroup();
+            var runner = ECSRunner.Instance;
+            _world = runner?.GetWorld();
+            _group = runner?.GetTransformSystemGroup();
+
             if (_world == null || _group == null)
             {
                 Debug.LogError("ECS 未初始化");
+                enabled = false;
                 return;
             }
 
             _entity = _world.CreateEntity();
-
-            localTransform = new LocalTransform
+            _world.AddComponent(_entity, new LocalTransform
             {
-                Position = _position,
-                Rotation = _rotation,
-                Scale = _scale
-            };
-
-            _world.AddComponent(_entity, localTransform);
-            _world.AddComponent(_entity, new LocalToWorld
-            {
-                Value = Matrix4x4.identity
+                Position = transform.position,
+                Rotation = transform.rotation,
+                Scale = transform.localScale
             });
+            _world.AddComponent(_entity, new LocalToWorld { Value = Matrix4x4.identity });
+        }
+
+        private void Start()
+        {
+            if (!HasEntity)
+                return;
 
             var meshFilter = GetComponent<MeshFilter>();
             var meshRenderer = GetComponent<MeshRenderer>();
             if (meshFilter != null && meshRenderer != null && meshFilter.sharedMesh != null)
             {
                 int meshId = GetInstanceID();
-                int matId = GetInstanceID() + 1;
+                int matId = meshId + 1;
 
                 _group.RenderSystem.RegisterMesh(meshId, meshFilter.sharedMesh);
                 _group.RenderSystem.RegisterMaterial(matId, meshRenderer.sharedMaterial);
-
                 _world.AddComponent(_entity, new RenderComponent
                 {
                     MeshId = meshId,
@@ -78,29 +71,19 @@ namespace qwq
                 meshRenderer.enabled = false;
         }
 
-        /// <summary>
-        /// 将 Inspector 中的测试变换值同步到 ECS LocalTransform。
-        /// </summary>
         private void Update()
         {
-            if (_world == null || _entity == Entity.Null)
-                return;
-
-            localTransform.Position = _position;
-            localTransform.Rotation = _rotation;
-            localTransform.Scale = _scale;
-
-            ref var lt = ref _world.GetComponent<LocalTransform>(_entity);
-            lt = localTransform;
+            if (HasEntity)
+                localTransform = _world.GetComponent<LocalTransform>(_entity);
         }
 
-        /// <summary>
-        /// 销毁测试对象时移除对应 ECS 实体。
-        /// </summary>
         private void OnDestroy()
         {
-            if (_world != null && _entity != Entity.Null)
-                _world.DestroyEntity(_entity);
+            if (!HasEntity)
+                return;
+
+            _world.DestroyEntity(_entity);
+            _entity = Entity.Null;
         }
     }
 }

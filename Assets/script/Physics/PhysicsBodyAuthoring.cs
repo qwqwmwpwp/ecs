@@ -24,63 +24,32 @@ namespace qwq
         /// <summary>是否按静态或运动学刚体处理。</summary>
         [SerializeField] private bool isKinematic;
 
-        // 运行时生成的 Unity Physics 碰撞体 Blob。
         private BlobAssetReference<Unity.Physics.Collider> physicsCollider;
-        // 当前 GameObject 对应的 ECS 实体。
         private Entity _entity = Entity.Null;
-        // ECS 世界引用。
         private World _world;
 
-        /// <summary>
-        /// 创建 ECS 实体，并添加变换、物理参数、碰撞体、速度和质量组件。
-        /// </summary>
         private void Start()
         {
-            _world = ECSRunner.Instance?.GetWorld();
-            if (_world == null)
-            {
-                Debug.LogError("ECS 未初始化");
-                return;
-            }
-
+            var transformTest = GetComponent<TransformTest>();
             var unityCollider = GetComponent<UnityEngine.Collider>();
-            if (unityCollider == null)
+            if (transformTest == null || !transformTest.HasEntity || unityCollider == null)
             {
-                Debug.LogError("缺少 Unity Collider");
+                Debug.LogError("物理初始化失败");
+                enabled = false;
                 return;
             }
 
-            _entity = _world.CreateEntity();
+            _world = transformTest.World;
+            _entity = transformTest.Entity;
             physicsCollider = GetColliderAsset(unityCollider, collisionResponse);
 
-            _world.AddComponent(_entity, new LocalTransform
-            {
-                Position = transform.position,
-                Rotation = transform.rotation,
-                Scale = transform.localScale
-            });
-
-            _world.AddComponent(_entity, new LocalToWorld
-            {
-                Value = Matrix4x4.identity
-            });
-
-            _world.AddComponent(_entity, new PhysicsComponent
-            {
-                Drag = drag
-            });
-
-            _world.AddComponent(_entity, new PhysicsColliderComponent
-            {
-                Value = physicsCollider
-            });
-
+            _world.AddComponent(_entity, new PhysicsComponent { Drag = drag });
+            _world.AddComponent(_entity, new PhysicsColliderComponent { Value = physicsCollider });
             _world.AddComponent(_entity, new PhysicsVelocityComponent
             {
                 Linear = Vector3.zero,
                 Angular = Vector3.zero
             });
-
             _world.AddComponent(_entity, new PhysicsMassComponent
             {
                 Mass = mass,
@@ -89,26 +58,15 @@ namespace qwq
             });
         }
 
-        /// <summary>
-        /// 将 ECS 物理模拟后的 LocalTransform 同步回 GameObject Transform。
-        /// </summary>
-        private void Update()
-        {
-            if (_world == null || _entity == Entity.Null || !_world.HasComponent<LocalTransform>(_entity))
-                return;
-
-            var localTransform = _world.GetComponent<LocalTransform>(_entity);
-            transform.SetPositionAndRotation(localTransform.Position, localTransform.Rotation);
-            transform.localScale = localTransform.Scale;
-        }
-
-        /// <summary>
-        /// 销毁对应 ECS 实体，并释放运行时生成的碰撞体 Blob。
-        /// </summary>
         private void OnDestroy()
         {
             if (_world != null && _entity != Entity.Null)
-                _world.DestroyEntity(_entity);
+            {
+                _world.RemoveComponent<PhysicsComponent>(_entity);
+                _world.RemoveComponent<PhysicsColliderComponent>(_entity);
+                _world.RemoveComponent<PhysicsVelocityComponent>(_entity);
+                _world.RemoveComponent<PhysicsMassComponent>(_entity);
+            }
 
             if (physicsCollider.IsCreated)
                 physicsCollider.Dispose();
