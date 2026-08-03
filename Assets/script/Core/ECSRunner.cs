@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 // 文件概述：提供 Unity 场景中的 ECS 全局运行入口。
 namespace qwq
@@ -28,8 +28,8 @@ namespace qwq
             var runnerObject = new GameObject("ECSRunner");
             runnerObject.hideFlags = HideFlags.HideInHierarchy | HideFlags.HideInInspector;
             Object.DontDestroyOnLoad(runnerObject);
-            runnerObject.AddComponent<ECSRunner>();
-
+            var ecsRunner = runnerObject.AddComponent<ECSRunner>();
+            ecsRunner.RegisterSystems();
         }
 
         /// <summary>
@@ -40,7 +40,7 @@ namespace qwq
             Instance = this;
             _world = _preloadedWorld ?? new World();
             _preloadedWorld = null;
-            RegisterSystems();
+            
         }
 
         /// <summary>
@@ -63,6 +63,7 @@ namespace qwq
         /// </summary>
         private void OnDestroy()
         {
+            _world?.Dispose();
             _world = null;
         }
 
@@ -82,6 +83,11 @@ namespace qwq
         /// 获取变换系统组，用于外部注册渲染资源。
         /// </summary>
         public TransformSystemGroup GetTransformSystemGroup() => _transformSystemGroup;
+
+        /// <summary>
+        /// 获取物理系统，用于创建碰撞体资源和执行物理查询。
+        /// </summary>
+        public PhysicsSystem GetPhysicsSystem() => _physicsSystem;
 
         /// <summary>
         /// 获取当前 ECS 世界实例。

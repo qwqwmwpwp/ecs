@@ -8,7 +8,7 @@ namespace qwq
     /// <summary>
     /// ECS 世界容器，负责实体、组件池、系统生命周期和每帧调度。
     /// </summary>
-    public class World
+    public class World : IDisposable
     {
         // 组件类型到组件池的映射，每种组件类型拥有独立存储。
         private Dictionary<Type, IComponentPool> _pools = new Dictionary<Type, IComponentPool>();
@@ -155,6 +155,21 @@ namespace qwq
             {
                 entry.State.CommandBuffer.Playback(this);
             }
+        }
+
+        /// <summary>
+        /// 按注册逆序销毁系统并释放世界持有的数据。
+        /// </summary>
+        public void Dispose()
+        {
+            for (int i = _systems.Count - 1; i >= 0; i--)
+            {
+                var entry = _systems[i];
+                entry.System.OnDestroy(ref entry.State);
+            }
+
+            _systems.Clear();
+            _pools.Clear();
         }
 
         /// <summary>
